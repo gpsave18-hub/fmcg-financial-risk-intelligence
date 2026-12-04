@@ -17,8 +17,19 @@ from pydantic import BaseModel, Field
 # 1. PROJECT AND ARTIFACT PATHS
 # =========================================================
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-ARTIFACT_DIR = BASE_DIR / "artifacts"
+BACKEND_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = BACKEND_DIR.parent
+
+# Support artifacts stored in either location
+ARTIFACT_CANDIDATES = [
+    BACKEND_DIR / "artifacts",
+    PROJECT_DIR / "artifacts",
+]
+
+ARTIFACT_DIR = next(
+    (path for path in ARTIFACT_CANDIDATES if path.exists()),
+    BACKEND_DIR / "artifacts"
+)
 
 
 # =========================================================
@@ -36,24 +47,27 @@ app = FastAPI(
 # 3. CORS CONFIGURATION
 # =========================================================
 
-origins = [
+default_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "https://fmcgfri.netlify.app",
+    "https://effortless-kataifi-5bafd0.netlify.app",
+]
+
+environment_origins = [
     origin.strip()
-    for origin in os.getenv(
-        "ALLOWED_ORIGINS",
-        "http://localhost:5173"
-    ).split(",")
+    for origin in os.getenv("ALLOWED_ORIGINS", "").split(",")
     if origin.strip()
 ]
 
+origins = list(set(default_origins + environment_origins))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins + [
-        "http://127.0.0.1:5173",
-        "https://effortless-kataifi-5bafd0.netlify.app"
-    ],
+    allow_origins=origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
@@ -91,7 +105,8 @@ def load_artifacts():
 
     if missing_files:
         raise RuntimeError(
-            "Model artifacts are missing. Run backend/train.py first. "
+            "Model artifacts are missing. "
+            "Check your artifact directory and run train.py if needed. "
             "Missing files: " + ", ".join(missing_files)
         )
 
@@ -104,12 +119,12 @@ def load_artifacts():
         required_files["preprocessor"]
     )
 
-    # Load feature metadata
+    # Load metadata
     metadata = json.loads(
         required_files["metadata"].read_text(encoding="utf-8")
     )
 
-    # Load optimized classification threshold
+    # Load threshold
     threshold_data = json.loads(
         required_files["threshold"].read_text(encoding="utf-8")
     )
@@ -166,9 +181,16 @@ def health():
 @app.get("/health")
 def health_check():
 
+    if model is None or preprocessor is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Model is not loaded."
+        )
+
     return {
         "status": "healthy",
-        "model_loaded": model is not None,
+        "model_loaded": True,
+        "service": "FMCG Financial Risk Intelligence API",
     }
 
 
@@ -187,12 +209,10 @@ def predict(payload: PredictionRequest):
 
     try:
 
-        # Start with training-set reference defaults
         row = dict(metadata["defaults"])
 
         feature_columns = metadata["feature_columns"]
 
-        # Map frontend inputs to original dataset columns
         supplied = {
             "Days for shipment (scheduled)":
                 payload.days_for_shipment_scheduled,
@@ -204,22 +224,18 @@ def predict(payload: PredictionRequest):
                 payload.shipping_mode,
         }
 
-        # Update only the supplied model features
         for column, value in supplied.items():
 
             if column in feature_columns:
                 row[column] = value
 
-        # Create model input dataframe
         frame = pd.DataFrame(
             [row],
             columns=feature_columns
         )
 
-        # Apply saved preprocessing pipeline
         transformed = preprocessor.transform(frame)
 
-        # Create XGBoost DMatrix
         dmatrix = xgb.DMatrix(
             transformed,
             feature_names=metadata[
@@ -227,7 +243,6 @@ def predict(payload: PredictionRequest):
             ],
         )
 
-        # Generate prediction
         margin = float(
             model.predict(
                 dmatrix,
@@ -243,12 +258,10 @@ def predict(payload: PredictionRequest):
             )
         )
 
-        # Apply optimized threshold
         predicted_class = int(
             probability >= threshold
         )
 
-        # Risk classification
         if probability >= 0.80:
 
             risk = "Critical Risk"
@@ -284,20 +297,13 @@ def predict(payload: PredictionRequest):
 
         return {
             "risk_probability": round(probability, 6),
-
             "prediction": predicted_class,
-
             "risk_category": risk,
-
             "threshold": round(threshold, 6),
-
             "recommended_action": action,
-
             "target_definition":
                 "Negative-profit transaction proxy",
-
             "demo_mode": True,
-
             "note": (
                 "Unspecified model inputs use training-set "
                 "reference values. This is a scenario "
@@ -368,5 +374,5 @@ if __name__ == "__main__":
     uvicorn.run(
         app,
         host="0.0.0.0",
-        port=8000
+        port=int(os.getenv("PORT", 8000))
     )
