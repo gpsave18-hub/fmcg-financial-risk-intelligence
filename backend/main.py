@@ -20,15 +20,33 @@ from pydantic import BaseModel, Field
 BACKEND_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = BACKEND_DIR.parent
 
-# Support artifacts stored in either location
 ARTIFACT_CANDIDATES = [
     BACKEND_DIR / "artifacts",
     PROJECT_DIR / "artifacts",
 ]
 
+# Select directory containing the trained model artifacts
 ARTIFACT_DIR = next(
-    (path for path in ARTIFACT_CANDIDATES if path.exists()),
+    (
+        path for path in ARTIFACT_CANDIDATES
+        if (
+            (path / "model.json").exists()
+            and (path / "preprocessor.joblib").exists()
+            and (path / "metadata.json").exists()
+            and (path / "threshold.json").exists()
+        )
+    ),
     BACKEND_DIR / "artifacts"
+)
+
+# Search comparison JSON independently
+COMPARISON_PATH = next(
+    (
+        path / "model_comparison.json"
+        for path in ARTIFACT_CANDIDATES
+        if (path / "model_comparison.json").is_file()
+    ),
+    None
 )
 
 
@@ -39,7 +57,10 @@ ARTIFACT_DIR = next(
 app = FastAPI(
     title="FMCG Financial Risk Intelligence API",
     version="1.0.0",
-    description="Cost-sensitive XGBoost transaction risk prediction API."
+    description=(
+        "Cost-sensitive XGBoost transaction "
+        "risk prediction API."
+    )
 )
 
 
@@ -56,7 +77,9 @@ default_origins = [
 
 environment_origins = [
     origin.strip()
-    for origin in os.getenv("ALLOWED_ORIGINS", "").split(",")
+    for origin in os.getenv(
+        "ALLOWED_ORIGINS", ""
+    ).split(",")
     if origin.strip()
 ]
 
@@ -88,7 +111,10 @@ threshold = None
 @app.on_event("startup")
 def load_artifacts():
 
-    global model, preprocessor, metadata, threshold
+    global model
+    global preprocessor
+    global metadata
+    global threshold
 
     required_files = {
         "model": ARTIFACT_DIR / "model.json",
@@ -100,45 +126,61 @@ def load_artifacts():
     missing_files = [
         str(path)
         for path in required_files.values()
-        if not path.exists()
+        if not path.is_file()
     ]
 
     if missing_files:
         raise RuntimeError(
             "Model artifacts are missing. "
-            "Check your artifact directory and run train.py if needed. "
+            "Check your artifact directory and run train.py. "
             "Missing files: " + ", ".join(missing_files)
         )
 
-    # Load XGBoost model
-    model = xgb.Booster()
-    model.load_model(str(required_files["model"]))
+    try:
 
-    # Load preprocessing pipeline
-    preprocessor = joblib.load(
-        required_files["preprocessor"]
-    )
+        # Load XGBoost model
+        model = xgb.Booster()
+        model.load_model(
+            str(required_files["model"])
+        )
 
-    # Load metadata
-    metadata = json.loads(
-        required_files["metadata"].read_text(encoding="utf-8")
-    )
+        # Load preprocessing pipeline
+        preprocessor = joblib.load(
+            required_files["preprocessor"]
+        )
 
-    # Load threshold
-    threshold_data = json.loads(
-        required_files["threshold"].read_text(encoding="utf-8")
-    )
+        # Load metadata
+        metadata = json.loads(
+            required_files["metadata"].read_text(
+                encoding="utf-8"
+            )
+        )
 
-    threshold = float(threshold_data["threshold"])
+        # Load threshold
+        threshold_data = json.loads(
+            required_files["threshold"].read_text(
+                encoding="utf-8"
+            )
+        )
 
-    print("========================================")
-    print("FMCG Financial Risk Intelligence API")
-    print("Model loaded successfully!")
-    print("Preprocessor loaded successfully!")
-    print("Metadata loaded successfully!")
-    print("Threshold:", threshold)
-    print("Artifact directory:", ARTIFACT_DIR)
-    print("========================================")
+        threshold = float(
+            threshold_data["threshold"]
+        )
+
+        print("========================================")
+        print("FMCG Financial Risk Intelligence API")
+        print("Model loaded successfully!")
+        print("Preprocessor loaded successfully!")
+        print("Metadata loaded successfully!")
+        print("Threshold:", threshold)
+        print("Artifact directory:", ARTIFACT_DIR)
+        print("========================================")
+
+    except Exception as exc:
+
+        raise RuntimeError(
+            f"Unable to load model artifacts: {str(exc)}"
+        ) from exc
 
 
 # =========================================================
@@ -327,18 +369,36 @@ def predict(payload: PredictionRequest):
 @app.get("/model-comparison")
 def get_model_comparison():
 
-    comparison_path = (
-        ARTIFACT_DIR / "model_comparison.json"
+    # Find comparison file
+    comparison_path = next(
+        (
+            path / "model_comparison.json"
+            for path in ARTIFACT_CANDIDATES
+            if (path / "model_comparison.json").is_file()
+        ),
+        None
     )
 
-    if not comparison_path.exists():
+    # Check whether comparison file exists
+    if comparison_path is None:
+
+        checked_paths = [
+            str(path / "model_comparison.json")
+            for path in ARTIFACT_CANDIDATES
+        ]
 
         raise HTTPException(
             status_code=404,
-            detail=(
-                "Model comparison results are not available. "
-                "Run train.py first."
-            )
+            detail={
+                "message": (
+                    "Model comparison results are not available."
+                ),
+                "suggestion": (
+                    "Run train.py and ensure "
+                    "model_comparison.json is generated."
+                ),
+                "checked_paths": checked_paths,
+            }
         )
 
     try:
@@ -351,14 +411,63 @@ def get_model_comparison():
 
             comparison_data = json.load(file)
 
+        # Validate JSON structure
+        if not isinstance(comparison_data, dict):
+
+            raise ValueError(
+                "Comparison JSON must contain an object."
+            )
+
+        if "models" not in comparison_data:
+
+            raise ValueError(
+                "The comparison JSON does not contain "
+                "the required 'models' field."
+            )
+
+        if not isinstance(
+            comparison_data["models"], list
+        ):
+
+            raise ValueError(
+                "'models' must be a list."
+            )
+
+        if len(comparison_data["models"]) == 0:
+
+            raise ValueError(
+                "No algorithm comparison results found."
+            )
+
+        print(
+            "Model comparison loaded successfully:",
+            comparison_path
+        )
+
+        print(
+            "Number of algorithms:",
+            len(comparison_data["models"])
+        )
+
         return comparison_data
+
+    except json.JSONDecodeError as exc:
+
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Invalid JSON in model_comparison.json: "
+                + str(exc)
+            )
+        )
 
     except Exception as exc:
 
         raise HTTPException(
             status_code=500,
             detail=(
-                f"Unable to load model comparison results: {str(exc)}"
+                "Unable to load model comparison results: "
+                + str(exc)
             )
         )
 
