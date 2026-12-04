@@ -18,7 +18,8 @@ import {
 } from "lucide-react";
 
 const API_URL = (
-  import.meta.env.VITE_API_URL || "http://localhost:8000"
+  import.meta.env.VITE_API_URL ||
+  "https://fmcg-financial-risk-intelligence.onrender.com"
 ).replace(/\/$/, "");
 
 const NAVIGATION = [
