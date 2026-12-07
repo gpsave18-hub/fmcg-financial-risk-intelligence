@@ -62497,6 +62497,16 @@
       "tree_method": "hist",
       "seed": 42,
       "verbosity": 1
+    },
+    "proposed_cost_sensitive_xgboost": {
+      "max_depth": 4,
+      "learning_rate": 0.05,
+      "min_child_weight": 3,
+      "subsample": 0.8,
+      "colsample_bytree": 0.9,
+      "lambda": 2.0,
+      "alpha": 0.2,
+      "gamma": 0.0
     }
   }
 }

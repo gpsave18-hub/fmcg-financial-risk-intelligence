@@ -13,6 +13,7 @@
     "false_positive_cost": 1.0
   },
   "threshold_policy": "Threshold selected on validation data; final metrics measured on held-out test data.",
+  "proposed_model_selection": "Cost-sensitive XGBoost hyperparameters selected by validation PR-AUC with early stopping; test data was not used for tuning.",
   "hyperparameter_selection": {
     "decision_tree": {
       "max_depth": null,
@@ -24,7 +25,132 @@
       "max_depth": 24,
       "min_samples_leaf": 20
     },
-    "random_forest_validation_pr_auc": 0.19753627962717052
+    "random_forest_validation_pr_auc": 0.19753627962717052,
+    "proposed_cost_sensitive_xgboost": {
+      "max_depth": 4,
+      "learning_rate": 0.05,
+      "min_child_weight": 3,
+      "subsample": 0.8,
+      "colsample_bytree": 0.9,
+      "lambda": 2.0,
+      "alpha": 0.2,
+      "gamma": 0.0
+    },
+    "proposed_validation_pr_auc": 0.19696626958779578,
+    "proposed_tuning_trials": [
+      {
+        "candidate": {
+          "max_depth": 3,
+          "learning_rate": 0.03,
+          "min_child_weight": 3,
+          "subsample": 0.85,
+          "colsample_bytree": 0.85,
+          "lambda": 2.0,
+          "alpha": 0.0,
+          "gamma": 0.0
+        },
+        "best_iteration": 216,
+        "validation_pr_auc": 0.194101
+      },
+      {
+        "candidate": {
+          "max_depth": 4,
+          "learning_rate": 0.03,
+          "min_child_weight": 5,
+          "subsample": 0.9,
+          "colsample_bytree": 0.9,
+          "lambda": 3.0,
+          "alpha": 0.5,
+          "gamma": 0.1
+        },
+        "best_iteration": 208,
+        "validation_pr_auc": 0.193141
+      },
+      {
+        "candidate": {
+          "max_depth": 5,
+          "learning_rate": 0.03,
+          "min_child_weight": 5,
+          "subsample": 0.85,
+          "colsample_bytree": 0.85,
+          "lambda": 3.0,
+          "alpha": 0.5,
+          "gamma": 0.1
+        },
+        "best_iteration": 196,
+        "validation_pr_auc": 0.194582
+      },
+      {
+        "candidate": {
+          "max_depth": 6,
+          "learning_rate": 0.02,
+          "min_child_weight": 8,
+          "subsample": 0.9,
+          "colsample_bytree": 0.85,
+          "lambda": 5.0,
+          "alpha": 1.0,
+          "gamma": 0.2
+        },
+        "best_iteration": 275,
+        "validation_pr_auc": 0.194989
+      },
+      {
+        "candidate": {
+          "max_depth": 4,
+          "learning_rate": 0.05,
+          "min_child_weight": 3,
+          "subsample": 0.8,
+          "colsample_bytree": 0.9,
+          "lambda": 2.0,
+          "alpha": 0.2,
+          "gamma": 0.0
+        },
+        "best_iteration": 231,
+        "validation_pr_auc": 0.196966
+      },
+      {
+        "candidate": {
+          "max_depth": 5,
+          "learning_rate": 0.05,
+          "min_child_weight": 8,
+          "subsample": 0.9,
+          "colsample_bytree": 0.8,
+          "lambda": 5.0,
+          "alpha": 1.0,
+          "gamma": 0.2
+        },
+        "best_iteration": 212,
+        "validation_pr_auc": 0.195278
+      },
+      {
+        "candidate": {
+          "max_depth": 7,
+          "learning_rate": 0.02,
+          "min_child_weight": 10,
+          "subsample": 0.85,
+          "colsample_bytree": 0.85,
+          "lambda": 5.0,
+          "alpha": 1.0,
+          "gamma": 0.3
+        },
+        "best_iteration": 202,
+        "validation_pr_auc": 0.195658
+      },
+      {
+        "candidate": {
+          "max_depth": 3,
+          "learning_rate": 0.05,
+          "min_child_weight": 1,
+          "subsample": 0.9,
+          "colsample_bytree": 0.9,
+          "lambda": 1.0,
+          "alpha": 0.0,
+          "gamma": 0.0
+        },
+        "best_iteration": 204,
+        "validation_pr_auc": 0.194573
+      }
+    ]
   },
   "models": [
     {
@@ -237,54 +363,54 @@
     },
     {
       "algorithm": "Proposed Cost-Sensitive XGBoost",
-      "accuracy": 0.216227,
-      "precision": 0.188204,
-      "recall": 0.962305,
-      "f1_score": 0.314835,
-      "roc_auc": 0.516564,
-      "pr_auc": 0.19473,
-      "threshold": 0.46,
-      "false_positive_rate": 0.955522,
-      "false_negative_rate": 0.037695,
-      "false_positives": 21032,
-      "false_negatives": 191,
-      "true_positives": 4876,
-      "true_negatives": 979,
-      "expected_misclassification_cost": 21987.0,
+      "accuracy": 0.25637,
+      "precision": 0.188593,
+      "recall": 0.900533,
+      "f1_score": 0.311872,
+      "roc_auc": 0.514019,
+      "pr_auc": 0.193647,
+      "threshold": 0.48,
+      "false_positive_rate": 0.891918,
+      "false_negative_rate": 0.099467,
+      "false_positives": 19632,
+      "false_negatives": 504,
+      "true_positives": 4563,
+      "true_negatives": 2379,
+      "expected_misclassification_cost": 22152.0,
       "default_threshold_0_50": {
-        "accuracy": 0.485671,
-        "precision": 0.194061,
-        "recall": 0.554569,
-        "f1_score": 0.287512,
-        "roc_auc": 0.516564,
-        "pr_auc": 0.19473,
+        "accuracy": 0.447042,
+        "precision": 0.191671,
+        "recall": 0.607657,
+        "f1_score": 0.29142,
+        "roc_auc": 0.514019,
+        "pr_auc": 0.193647,
         "threshold": 0.5,
-        "false_positive_rate": 0.530189,
-        "false_negative_rate": 0.445431,
-        "false_positives": 11670,
-        "false_negatives": 2257,
-        "true_positives": 2810,
-        "true_negatives": 10341,
-        "expected_misclassification_cost": 22955.0
+        "false_positive_rate": 0.589932,
+        "false_negative_rate": 0.392343,
+        "false_positives": 12985,
+        "false_negatives": 1988,
+        "true_positives": 3079,
+        "true_negatives": 9026,
+        "expected_misclassification_cost": 22925.0
       },
       "optimized_threshold_metrics": {
-        "accuracy": 0.216227,
-        "precision": 0.188204,
-        "recall": 0.962305,
-        "f1_score": 0.314835,
-        "roc_auc": 0.516564,
-        "pr_auc": 0.19473,
-        "threshold": 0.46,
-        "false_positive_rate": 0.955522,
-        "false_negative_rate": 0.037695,
-        "false_positives": 21032,
-        "false_negatives": 191,
-        "true_positives": 4876,
-        "true_negatives": 979,
-        "expected_misclassification_cost": 21987.0
+        "accuracy": 0.25637,
+        "precision": 0.188593,
+        "recall": 0.900533,
+        "f1_score": 0.311872,
+        "roc_auc": 0.514019,
+        "pr_auc": 0.193647,
+        "threshold": 0.48,
+        "false_positive_rate": 0.891918,
+        "false_negative_rate": 0.099467,
+        "false_positives": 19632,
+        "false_negatives": 504,
+        "true_positives": 4563,
+        "true_negatives": 2379,
+        "expected_misclassification_cost": 22152.0
       },
-      "validation_pr_auc": 0.19692,
-      "validation_roc_auc": 0.516876,
+      "validation_pr_auc": 0.196966,
+      "validation_roc_auc": 0.518815,
       "proposed": true
     }
   ]

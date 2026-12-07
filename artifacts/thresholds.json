@@ -4,7 +4,7 @@
     "Decision Tree": 0.22000000000000003,
     "Random Forest": 0.49000000000000005,
     "Conventional XGBoost": 0.18000000000000005,
-    "Proposed Cost-Sensitive XGBoost": 0.4600000000000001
+    "Proposed Cost-Sensitive XGBoost": 0.4800000000000001
   },
   "selection_method": "Minimum validation misclassification cost",
   "false_negative_cost": 5.0,
